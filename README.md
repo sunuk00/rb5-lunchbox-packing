@@ -46,16 +46,14 @@ on all 140 demonstrations; *no rec.* on the 100 normal demonstrations only, with
 | Median time of the successful trials | 66.6 s | 77.3 s |
 
 
-
-
-
-
-
 https://github.com/user-attachments/assets/c82e1ac0-45e1-495b-9598-6ca73ade1885
 
 
-
-
+*Same layout, same start: the policy trained on all demonstrations (top) and the one without the recovery
+demonstrations (bottom), at 2x. In L6, where the RITZ lies nearest, the policy without them took the RITZ first, as
+in 4 of its 5 L6 trials, and here put it in the large hole. In L3 it kept closing beside the Oreo until the time
+limit, as in 3 of its 5 L3 trials. The reverse also occurred: in trials 11, 22, and 25 only the policy without the
+recovery demonstrations succeeded. All trials are in the playlist.*
 
 No item of *all* was released into a wrong compartment. Most failures began with a missed grasp, and four of
 them drifted outward with each retry until they reached the workspace bound. Without the recovery
