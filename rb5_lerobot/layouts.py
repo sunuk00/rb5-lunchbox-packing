@@ -1,5 +1,6 @@
 """t3-g: evaluation layouts (configs/eval_layouts.yaml), the trial sheet (data/eval/eval_sheet.csv) and the live
-layout preview (the top camera in a browser with the layout's targets and its saved photo blended in).
+layout preview (the top camera in a browser with the layout's targets and its saved photo blended in; under it
+the other cameras at half size, ab-1c).
 
 Used by scripts/37_layout_guide.py (placing the layouts) and by rb5_lerobot.run --trial N (the policy process
 serves the preview of trial N's layout). Only numpy, OpenCV, PIL and yaml: works in env rb5 and lerobot.
@@ -26,7 +27,7 @@ SHEET_HEADER = ["trial", "round", "layout", "run_file", "complete", "carrot", "o
                 "recoveries", "order_error", "wrong_hole", "intervention", "completion_s", "failure", "notes"]
 PREVIEW_FPS = 10
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>{title}</title><style>body{{margin:0;
-background:#111;color:#ddd;font:16px sans-serif}}img{{width:960px;max-width:100%}}</style></head><body>
+background:#111;color:#ddd;font:16px sans-serif}}img{{width:960px;max-width:100%;max-height:94vh;object-fit:contain}}</style></head><body>
 <img src="/stream"><p>{title}</p></body></html>"""
 
 
@@ -65,6 +66,28 @@ def draw(img, layout, M, title, photo=None):
         cv2.putText(out, item, (u - 7, v + 7), cv2.FONT_HERSHEY_SIMPLEX, 0.7, COLORS[item], 2, cv2.LINE_AA)
     cv2.putText(out, title, (8, out.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 0), 2, cv2.LINE_AA)
     return out
+
+
+def with_others(main, others):
+    """main (H x W x 3 RGB) with a row below: the other cameras {name: RGB image or None} at W / max(2, n) wide,
+    labelled. Display only (copies). ab-1c: front and grip under the top layout preview, to see what blocks a
+    camera when the camera check warns."""
+    import cv2
+    if not others:
+        return main
+    h, w = main.shape[:2]
+    tw = w // max(2, len(others))       # half size or smaller
+    th = tw * h // w
+    tiles = []
+    for name, img in others.items():
+        t = (np.zeros((th, tw, 3), np.uint8) if img is None
+             else cv2.resize(img, (tw, th), interpolation=cv2.INTER_AREA))
+        cv2.putText(t, name, (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 0), 2, cv2.LINE_AA)
+        tiles.append(t)
+    row = np.concatenate(tiles, axis=1)
+    if row.shape[1] < w:
+        row = np.pad(row, ((0, 0), (0, w - row.shape[1]), (0, 0)))
+    return np.concatenate([main, row], axis=0)
 
 
 def serve(get_frame, port, title):

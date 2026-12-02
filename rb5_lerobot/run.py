@@ -25,6 +25,9 @@ Steps:
   2. gripper read-only checks (before anything moves); Simulation / Real mode, the TCP offset and the
      teleop's checks; the ready pose checked with calc_fk_tcp, then move_j after a typed yes (Real: clear the
      area, large wrist turns need their own yes); the gripper start writes after a typed yes (rec-6c)
+  2b. ab-1: camera positions at the ready pose (rb5_lerobot/camera_check.py: front / top landmarks and the grip
+     camera's finger area against the training images in assets/camera_refs, gripper open); on a problem: Enter
+     checks again (after moving a camera or opening the gripper by hand), yes runs anyway, q quits
   3. one chunk at the ready pose: the first action's distance from the current TCP is shown, then the policy
      pauses (no inference until g); typed yes
   4. the 50 Hz loop (PolicyRunner): keys in this terminal: g = run (inference starts, the robot follows from
@@ -41,7 +44,8 @@ capture time and t_s, the time on the run csv's clock (the frame a log event sho
 Evaluation trial (t3-g): --trial N takes trial N's layout from data/eval/eval_sheet.csv (refused when that row
 already has a run file), serves the top camera with the layout's targets and its saved photo at
 http://localhost:8080 (--preview-port) from the start, to place the items while the arm is at the ready pose,
-and at the end writes the run's file name into the row's run_file.
+and at the end writes the run's file name into the row's run_file. --sheet PATH uses another trial sheet (e.g.
+data/eval_norec/eval_sheet.csv for a second policy); the layout photos stay in data/eval/layouts.
 """
 import argparse
 import csv
@@ -64,6 +68,7 @@ from teleop.episodes import KeyReader  # noqa: E402
 from teleop.follow import TargetFollower  # noqa: E402
 from teleop.gripper import MODE_AT_END, PRESENT_POSITION, open_gripper, start_lines, start_worker  # noqa: E402
 from teleop.kinematics import RB5Model  # noqa: E402
+from rb5_lerobot import camera_check  # noqa: E402
 from rb5_lerobot.config import DEFAULT, load_policy_config  # noqa: E402
 from rb5_lerobot.layouts import SHEET, load_layouts, photo_path, set_run_file, trial_row  # noqa: E402
 from rb5_lerobot.policy import (RUN_HEADER, PolicyClient, PolicyRunner, StopRequest, parse_policy_keys,  # noqa: E402
@@ -103,6 +108,7 @@ def main():
     ap.add_argument("--real", action="store_true", help="REAL robot (asks to type REAL)")
     ap.add_argument("--no-video", action="store_true", help="no run video (data/policy/run_<time>.mp4)")
     ap.add_argument("--trial", type=int, help="evaluation trial number in data/eval/eval_sheet.csv (layout preview)")
+    ap.add_argument("--sheet", default=str(SHEET), help="trial sheet for --trial (default data/eval/eval_sheet.csv)")
     ap.add_argument("--preview-port", type=int, default=8080, help="port of the --trial layout preview")
     args = ap.parse_args()
     real = args.real
@@ -151,7 +157,7 @@ def main():
     preview = trial = None
     if args.trial is not None:
         try:
-            row = trial_row(args.trial)
+            row = trial_row(args.trial, Path(args.sheet))
         except (OSError, ValueError) as e:
             raise SystemExit(f"NOT STARTING - --trial: {e}")
         layouts, _, M = load_layouts()
@@ -268,6 +274,35 @@ def main():
         close_all()
         raise SystemExit("NOT STARTING - start pose:\n  " + "\n  ".join(problems))
 
+    # 2b. Camera positions against the training images (ab-1), at the ready pose, gripper not yet started
+    cam_check = None
+    while True:
+        frac = None
+        if motor is not None:
+            frac = float(np.clip((motor.read(PRESENT_POSITION) - s.gripper.closed_ticks)
+                                 / (s.gripper.open_ticks - s.gripper.closed_ticks), 0, 1))
+        images = client.snapshot()
+        if images is None:
+            info, problems = {}, ["no images from the policy process"]
+        else:
+            info, problems = camera_check.check(images, grip_open=frac)
+        cam_check = {"cameras": info, "gripper_open": None if frac is None else round(frac, 3), "problems": problems}
+        print("\nCamera positions (against the training images, assets/camera_refs):")
+        for line in camera_check.lines(info):
+            print(line)
+        if not problems:
+            break
+        print_red([f"  WARNING: {p}" for p in problems])
+        answer = input("Enter = check again (move the camera or open the gripper by hand first), yes = run anyway, "
+                       "q = quit: ").strip()
+        if answer == "yes":
+            cam_check["accepted_with_problems"] = True
+            break
+        if answer in ("q", "Q"):
+            reader.stop()
+            close_all()
+            raise SystemExit("Cancelled.")
+
     if motor is not None:
         g = s.gripper
         pos = motor.read(PRESENT_POSITION)
@@ -366,7 +401,8 @@ def main():
                                                   "policy_config": str(args.config), "run": pc_raw["run"],
                                                   "mode": mode, "robot_config": robot_config,
                                                   "image_sizes": sizes, "cameras": cam_info,
-                                                  "gripper": grip_info, "stop": stop_text,
+                                                  "gripper": grip_info, "camera_check": cam_check,
+                                                  "stop": stop_text,
                                                   "video": None if video is None else video.name,
                                                   "trial": trial,
                                                   "video_frames": video_frames,
@@ -391,8 +427,8 @@ def main():
     print(f"saved {(out / stem).relative_to(ROOT)}.csv / .json"
           + ("" if video is None else f" / .mp4 ({video_frames} frames) / _video.csv"))
     if trial is not None:
-        set_run_file(args.trial, stem)
-        print(f"trial {args.trial} ({trial['layout']}): run_file {stem} written to {SHEET.relative_to(ROOT)}")
+        set_run_file(args.trial, stem, Path(args.sheet))
+        print(f"trial {args.trial} ({trial['layout']}): run_file {stem} written to {args.sheet}")
 
 
 if __name__ == "__main__":

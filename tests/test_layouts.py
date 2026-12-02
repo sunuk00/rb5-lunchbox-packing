@@ -86,8 +86,13 @@ class TestPreviewInThePolicyProcess(unittest.TestCase):
         jpg = data[a:data.index(b"\xff\xd9", a) + 2]
         import cv2
         img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR)
-        self.assertEqual(img.shape, (480, 640, 3))
-        self.assertAlmostEqual(float(np.median(img)), 100, delta=5)   # the top camera, not the front one
+        self.assertEqual(img.shape, (720, 640, 3))                    # top, then front at half size below
+        self.assertAlmostEqual(float(np.median(img[:480])), 100, delta=5)   # the top camera, not the front one
+        self.assertAlmostEqual(float(np.median(img[480:, :320])), 50, delta=5)
+        client.go()                          # the preview keeps working once the policy loop runs (ab-1c bug:
+        time.sleep(0.3)                      # a loop variable reused the preview's closure name)
+        data = urllib.request.urlopen(url + "/stream", timeout=3).read(80000)
+        self.assertIn(b"\xff\xd8", data)
 
     def test_no_preview_without_the_spec(self):
         client = PolicyClient({"kind": "replay", "actions": [[0, 0, 0, 1]] * 300, "fps": 30},

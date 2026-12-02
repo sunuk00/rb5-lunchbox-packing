@@ -92,8 +92,12 @@ closer to the layout's grasp point (median 39 against 52 mm), which matters most
 | IV-B Observation, action, dataset | `rb5_lerobot/data_format.py`, `rb5_lerobot/convert.py` |
 | IV-C ACT training and execution | `rb5_lerobot/train.py`, `rb5_lerobot/policy.py`, `rb5_lerobot/run.py`, `configs/policy.yaml` |
 | V Evaluation layouts and trials | `configs/eval_layouts.yaml`, `rb5_lerobot/layouts.py`, `scripts/37_layout_guide.py` |
+| Camera position check before each run (not in the paper) | `rb5_lerobot/camera_check.py`, reference images in `assets/camera_refs/` |
+| VI Close-level analysis (first-close offsets, grasp-map figure) | `scripts/41_attempt_analysis.py`, `scripts/38_eval_draft.py` |
+| Videos (playlist, side-by-side comparison) | `scripts/40_eval_video.py`, `scripts/42_pair_video.py` |
 
-The evaluation logs are not in this repository; the trial videos are in the playlist above.
+The evaluation logs and trial judgments are not in this repository; the scripts in the last rows show how the
+measures and videos were made from them. The trial videos are in the playlist above.
 
 ## Hardware
 

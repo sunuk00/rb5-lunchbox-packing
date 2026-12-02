@@ -13,7 +13,8 @@ and finds, while the policy runs (from the start key):
 - execution: inference time per prediction, servo interval, late and stale cycles
 Times are given from the start key and as the position in the run video (mm:ss), to find them quickly.
 
-Writes data/eval/eval_draft.csv (one row per trial) and data/eval/eval_draft_events.txt (the events per trial),
+Writes eval_draft.csv (one row per trial) and eval_draft_events.txt (the events per trial) next to the sheet
+(default data/eval/; --sheet data/eval_norec/eval_sheet.csv writes into data/eval_norec/),
 and prints the execution totals. The operator still judges every trial from the video and fills the sheet.
 """
 import argparse
@@ -141,19 +142,20 @@ def main():
             continue
         rows.append({"trial": tr["trial"], "round": tr["round"], "layout": tr["layout"], "run_file": stem, **row})
         ex_all.append(ex)
-    out = EVAL / "eval_draft.csv"
+    out = Path(args.sheet).parent / "eval_draft.csv"
+    events = out.parent / "eval_draft_events.txt"
     with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    (EVAL / "eval_draft_events.txt").write_text("\n".join(text) + "\n")
+    events.write_text("\n".join(text) + "\n")
     inf = np.concatenate([e["infer_ms"] for e in ex_all])
     itv = np.concatenate([e["interval_ms"] for e in ex_all])
     itv = itv[~np.isnan(itv)]
     late = int(sum(np.nansum(e["late"]) for e in ex_all))
     stale = int(sum(np.nansum(e["stale"]) for e in ex_all))
     run_s = sum(e["run_s"] for e in ex_all)
-    print(f"{len(rows)} trials -> {out.relative_to(ROOT)}, events -> data/eval/eval_draft_events.txt")
+    print(f"{len(rows)} trials -> {out}, events -> {events}")
     print(f"all three released over their containers: {sum(r['all_three_released'] for r in rows)}; "
           f"order error candidates: {sum(r['order_error_candidate'] for r in rows)}; "
           f"time limit: {sum(r['time_limit'] for r in rows)}")

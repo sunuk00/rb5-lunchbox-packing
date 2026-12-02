@@ -517,3 +517,26 @@ Paper Fig. 1: one frame of each recording camera (front, top, grip) with the rec
 ```bash
 python scripts/39_capture_views.py [--warmup 30]   # -> data/cameras/views_<time>/front.png, top.png, grip.png
 ```
+
+## 40_eval_video.py
+One video of all evaluation trials of a trial sheet, at 2x speed, each trial from its start key (the format of the
+YouTube playlist). Reads `data/policy/<run>.mp4` and `.csv`; needs ffmpeg with drawtext.
+```bash
+python scripts/40_eval_video.py --sheet data/eval/eval_sheet.csv   # -> data/eval/all_trials_from_start_2x.mp4
+```
+
+## 41_attempt_analysis.py
+Close-level analysis from the run logs (no judgments): every gripper close labelled with the nearest layout target,
+first-attempt grasping, re-grasping after a miss, the offset of the first close from the grasp point (two
+sessions compared by a permutation test of the medians), and, with `--dataset`, missed closes and nearby grasps in
+the training data. `--dump-closes CSV` writes every labelled close (input of the grasp-map figure). Env lerobot.
+```bash
+python scripts/41_attempt_analysis.py "all=data/eval/eval_sheet.csv" "no_rec=data/eval_norec/eval_sheet.csv" \
+    [--per] [--dataset data/lerobot/u4] [--dump-closes CSV]
+```
+
+## 42_pair_video.py
+Side-by-side video of the two evaluated policies on the same layout (the README video), at 2x speed and upscaled.
+```bash
+python scripts/42_pair_video.py --sheet-norec data/eval_norec/eval_sheet.csv --out data/eval_pairs_2x.mp4
+```

@@ -36,7 +36,8 @@ Any spec may have "cpu_cores": [first, last]: the policy process pins itself the
 pins itself to other cores: they must not compete, rec-6b Simulation runs), "video": path.mp4: from
 "ready" until the process ends, the cameras side by side are written there (t3-f, _VideoWriter), and
 "preview": {"port", "camera", "layout", "layout_name", "M", "title"}: from "ready" a browser preview of that
-camera with the layout's targets and saved photo (t3-g, rb5_lerobot.layouts); info["preview"] is its URL or the
+camera with the layout's targets and saved photo (t3-g, rb5_lerobot.layouts), the other cameras at half size
+below it (ab-1c); info["preview"] is its URL or the
 reason it did not start.
 
 Observation tensors for ACT are made by observation_batch(), the same steps as LeRobot's
@@ -343,9 +344,11 @@ def _policy_main(spec, cameras, fake_cameras, fps, state, out_q, cmd_q, reply_q)
     preview = None
     pv = spec.get("preview")
     if pv and pv["camera"] in readers:      # t3-g: the layout preview (drawn on a copy, never on the policy input)
-        from rb5_lerobot.layouts import draw, load_photo, serve
+        from rb5_lerobot.layouts import draw, load_photo, serve, with_others
         cam_reader, M, photo = readers[pv["camera"]], np.array(pv["M"], dtype=float), load_photo(pv["layout_name"])
-        url, problem = serve(lambda: draw(cam_reader.latest()[0], pv["layout"], M, pv["title"], photo),
+        pv_others = {n: r for n, r in readers.items() if n != pv["camera"]}   # ab-1c: the other cameras below
+        url, problem = serve(lambda: with_others(draw(cam_reader.latest()[0], pv["layout"], M, pv["title"], photo),
+                                                 {n: r.latest()[0] for n, r in pv_others.items()}),
                              pv["port"], pv["title"])
         preview = url or problem
     reply_q.put(("ready", {"cameras": info, "preview": preview}))
@@ -360,6 +363,9 @@ def _policy_main(spec, cameras, fake_cameras, fps, state, out_q, cmd_q, reply_q)
             if cmd is not None:
                 if cmd[0] == "quit":
                     break
+                if cmd[0] == "snap":    # ab-1: the latest image of each camera (camera position check)
+                    reply_q.put(("snap", {name: r.latest()[0].copy() for name, r in readers.items()}))
+                    continue
                 go = cmd[1] if cmd[0] == "go" else None
                 continue        # the next command first (a go right after a pause)
             if go is None:
@@ -391,7 +397,7 @@ def _policy_main(spec, cameras, fake_cameras, fps, state, out_q, cmd_q, reply_q)
 
 class PolicyClient:
     """Servo side of the policy process: open(), publish(state), go() / pause() (inference on / off; off after
-    open), poll() -> new chunks of the current go, close()."""
+    open), poll() -> new chunks of the current go, snapshot() -> the latest images, close()."""
 
     def __init__(self, spec, cameras, fps=30, fake_cameras=False):
         ctx = mp.get_context("spawn")
@@ -433,6 +439,15 @@ class PolicyClient:
     def pause(self):
         self.go_n += 1
         self.cmd_q.put(("pause",))
+
+    def snapshot(self, timeout=3.0):
+        """ab-1: {camera: latest HxWx3 uint8 RGB image} from the policy process, or None."""
+        self.cmd_q.put(("snap",))
+        try:
+            kind, value = self.reply_q.get(timeout=timeout)
+        except queue.Empty:
+            return None
+        return value if kind == "snap" else None
 
     def poll(self):
         """Chunks of the current go that arrived since the last call, without waiting:
