@@ -45,6 +45,12 @@ on all 140 demonstrations; *no rec.* on the 100 normal demonstrations only, with
 | Trials with an order error | 2 | 10 |
 | Median time of the successful trials | 66.6 s | 77.3 s |
 
+
+
+https://github.com/user-attachments/assets/bfa9b07a-bd61-4503-8fc8-c3aa1aeda101
+
+
+
 No item of *all* was released into a wrong compartment. Most failures began with a missed grasp, and four of
 them drifted outward with each retry until they reached the workspace bound. Without the recovery
 demonstrations, the policy grasped fewer items on the first attempt and broke the packing order more often,
