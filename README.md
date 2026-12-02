@@ -1,4 +1,12 @@
-# A Task Space Imitation Learning System for Robotic Meal-Prepping
+# A Task-Space Imitation Learning System for Robotic Meal-Prepping
+
+Code, data, and videos for the paper *A Task-Space Imitation Learning System for Robotic Meal-Prepping*,
+Taeuk Sun, Baekseok Kim, Ariz Jahangir, and Paul Oh, IEEE CCWC 2027 (to appear).
+
+**[Videos of all trials](https://youtube.com/playlist?list=PLEF47b03Z0MA)** ·
+**[Dataset](https://huggingface.co/datasets/sunuk000/rb5-lunchbox-packing)** ·
+**[Policy](https://huggingface.co/sunuk000/act-rb5-lunchbox-packing)** ·
+**[Citation](#citation)**
 
 A Rainbow Robotics RB5-850 learns to pack a lunchbox from demonstrations given with a kinematically different
 leader arm (RB-Y1, seven joints). The policy puts a model carrot into a black box, then an Oreo into the large
@@ -9,10 +17,11 @@ https://github.com/user-attachments/assets/425b3098-4494-44a5-b52f-3b8b0602c27f
 
 
 *Autonomous runs at 2x speed: a successful trial; missed grasps of the carrot and the Oreo, each followed by a
-re-grasp and placement; and a failure in which the fingertips flick the carrot away. The evaluation (30 trials over six item layouts) is reported in the paper.*
+re-grasp and placement; and a failure in which the fingertips flick the carrot away.*
 
-**Full evaluation video:** [all 30 trials on YouTube](https://www.youtube.com/watch?v=fSTNVyvqDPw), in order, each
-from its start key, at 2x speed.
+**Full evaluation videos:** the [playlist](https://youtube.com/playlist?list=PLEF47b03Z0MA) has every trial of
+both evaluated policies, in order, each from its start key, at 2x speed. The 30 trials of the main policy are also
+in [one video](https://www.youtube.com/watch?v=fSTNVyvqDPw).
 
 
 https://github.com/user-attachments/assets/e72469f6-33c4-4588-9682-cf0d848952c3
@@ -20,6 +29,33 @@ https://github.com/user-attachments/assets/e72469f6-33c4-4588-9682-cf0d848952c3
 
 *Demonstration collection (time-lapse): the operator behind the table teleoperates the RB5 with the leader arm
 while the three cameras record.*
+
+## Results
+
+30 trials per policy over six item layouts, with the same layouts, layout rotation, and scoring. *all* is trained
+on all 140 demonstrations; *no rec.* on the 100 normal demonstrations only, without the recovery demonstrations
+(one deliberate missed grasp, then a re-grasp).
+
+| | *all* (140 demonstrations) | *no rec.* (100 demonstrations) |
+|---|---|---|
+| Complete successes | 22/30 (73%) | 14/30 (47%) |
+| Correctly placed items | 74/90 (82%) | 57/90 (63%) |
+| Items grasped on the first attempt | 47/81 (58%) | 28/78 (36%) |
+| Items with a miss, carried later | 27/34 (79%) | 34/50 (68%) |
+| Trials with an order error | 2 | 10 |
+| Median time of the successful trials | 66.6 s | 77.3 s |
+
+No item of *all* was released into a wrong compartment. Most failures began with a missed grasp, and four of
+them drifted outward with each retry until they reached the workspace bound. Without the recovery
+demonstrations, the policy grasped fewer items on the first attempt and broke the packing order more often,
+while re-grasping after a miss changed little. Removing them also removes 24 complete three-item demonstrations,
+so the comparison does not isolate the deliberate misses (see the paper).
+
+<p align="center"><img src="docs/images/grasp_map.png" width="560" alt="Gripper closes on each item for both policies"></p>
+
+*Where the gripper closed on each item over the 30 trials of each policy (large markers: the first close on the
+item in a trial; blue: followed by a lift and a release over a container). The first closes of* all *cluster
+closer to the layout's grasp point (median 39 against 52 mm), which matters most for the 4–5.5 cm wide snacks.*
 
 ## System
 
@@ -35,6 +71,19 @@ while the three cameras record.*
 - **Learning.** Robot states, targets, and the three camera streams share one clock; a converter builds a
   LeRobot dataset, and an ACT policy predicts Cartesian position targets and gripper commands. At run time,
   chunks are combined by time in a separate 50 Hz servo process.
+
+## Paper and code
+
+| Paper | Code |
+|---|---|
+| III-B Recording path | `teleop/loop.py` (50 Hz cycle), `teleop/cameras.py`, `teleop/gripper.py`, `teleop/episodes.py` |
+| III-C Leader-follower mapping | `teleop/leader.py` (forward kinematics, filter, clutch), `teleop/mapping.py` |
+| III-D Command shaping and safety checks | `teleop/follow.py`, `teleop/safety.py`, `teleop/preflight.py`, `configs/real.yaml` |
+| IV-B Observation, action, dataset | `rb5_lerobot/data_format.py`, `rb5_lerobot/convert.py` |
+| IV-C ACT training and execution | `rb5_lerobot/train.py`, `rb5_lerobot/policy.py`, `rb5_lerobot/run.py`, `configs/policy.yaml` |
+| V Evaluation layouts and trials | `configs/eval_layouts.yaml`, `rb5_lerobot/layouts.py`, `scripts/37_layout_guide.py` |
+
+The evaluation logs are not in this repository; the trial videos are in the playlist above.
 
 ## Hardware
 
@@ -53,7 +102,10 @@ while the three cameras record.*
 | | Hugging Face | Content |
 |---|---|---|
 | Dataset | [sunuk000/rb5-lunchbox-packing](https://huggingface.co/datasets/sunuk000/rb5-lunchbox-packing) | 140 teleoperated demonstrations, LeRobot format, three cameras, 30 Hz (CC BY 4.0) |
-| Policy | [sunuk000/act-rb5-lunchbox-packing](https://huggingface.co/sunuk000/act-rb5-lunchbox-packing) | The ACT policy evaluated in the paper, final checkpoint at 100,000 steps (MIT) |
+| Policy | [sunuk000/act-rb5-lunchbox-packing](https://huggingface.co/sunuk000/act-rb5-lunchbox-packing) | The *all* policy evaluated in the paper, final checkpoint at 100,000 steps (MIT) |
+
+The *no rec.* policy was trained with the same settings on the normal episodes of the dataset, 0–48 and 65–115
+(100 episodes); episodes 49–64 and 116–139 are the recovery demonstrations.
 
 The policy is specific to this robot and workspace: its state input is the RB5 joint angles, and the images come
 from the fixed camera positions shown above.
@@ -86,6 +138,18 @@ Guides: `docs/pipeline_guide.md` (demonstrations to policy runs), `docs/teleop_g
 
 The robot and leader arm images in the architecture figure were generated with ChatGPT (OpenAI, gpt-image)
 from photographs of our hardware.
+
+## Citation
+
+```bibtex
+@inproceedings{sun2027taskspace,
+  author    = {Sun, Taeuk and Kim, Baekseok and Jahangir, Ariz and Oh, Paul},
+  title     = {A Task-Space Imitation Learning System for Robotic Meal-Prepping},
+  booktitle = {Proc. IEEE Annual Computing and Communication Workshop and Conference (CCWC)},
+  year      = {2027},
+  note      = {To appear}
+}
+```
 
 ## License
 
